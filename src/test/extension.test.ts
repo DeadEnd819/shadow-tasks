@@ -1,15 +1,314 @@
-import * as assert from 'assert';
+/// <reference types="mocha" />
+/// <reference types="node" />
 
-// You can import and use all API from the 'vscode' module
-// as well as import your extension to test it
-import * as vscode from 'vscode';
-// import * as myExtension from '../../extension';
+import * as assert from "assert";
+import * as vscode from "vscode";
+import { CommandsTreeProvider } from "../commandsTreeProvider";
 
-suite('Extension Test Suite', () => {
-	vscode.window.showInformationMessage('Start all tests.');
+// Mock GlobalState
+class MockGlobalState {
+  private store: Map<string, any> = new Map();
 
-	test('Sample test', () => {
-		assert.strictEqual(-1, [1, 2, 3].indexOf(5));
-		assert.strictEqual(-1, [1, 2, 3].indexOf(0));
-	});
+  async update<T>(key: string, value: T): Promise<void> {
+    this.store.set(key, value);
+  }
+
+  get<T>(key: string, defaultValue?: T): T | undefined {
+    if (this.store.has(key)) {
+      return this.store.get(key) as T;
+    }
+    return defaultValue;
+  }
+
+  clear() {
+    this.store.clear();
+  }
+}
+
+// Minimal mock context - only what's needed for CommandsTreeProvider
+function createMockContext(): any {
+  const mockGlobalState = new MockGlobalState();
+  return {
+    globalState: mockGlobalState,
+  };
+}
+
+// Helper to create mock URI
+function mockUri(path: string): vscode.Uri {
+  return vscode.Uri.file(path);
+}
+
+suite("CommandsTreeProvider Test Suite", () => {
+  let provider: CommandsTreeProvider;
+  let mockContext: any;
+
+  setup(() => {
+    mockContext = createMockContext();
+    provider = new CommandsTreeProvider(mockContext);
+  });
+
+  test("Storage key generation should be unique for different paths", async () => {
+    const uri1 = mockUri("C:\\Users\\user\\project");
+    const uri2 = mockUri("C:\\Users\\user_project");
+    const uri3 = mockUri("/home/user/project");
+    const uri4 = mockUri("/home/user_project");
+
+    provider.setWorkspaceUri(uri1);
+    const key1 = (provider as any).currentStorageKey;
+
+    provider.setWorkspaceUri(uri2);
+    const key2 = (provider as any).currentStorageKey;
+
+    provider.setWorkspaceUri(uri3);
+    const key3 = (provider as any).currentStorageKey;
+
+    provider.setWorkspaceUri(uri4);
+    const key4 = (provider as any).currentStorageKey;
+
+    assert.notStrictEqual(
+      key1,
+      key2,
+      "Ключи для путей с разной расстановкой подчеркиваний должны отличаться",
+    );
+    assert.notStrictEqual(
+      key3,
+      key4,
+      "Ключи для Unix путей с разной расстановкой подчеркиваний должны отличаться",
+    );
+    assert.notStrictEqual(
+      key1,
+      key3,
+      "Ключи для Windows и Unix путей должны отличаться",
+    );
+  });
+
+  test("Storage key should use encodeURIComponent", async () => {
+    const uri = mockUri("C:\\Program Files\\My Project");
+    provider.setWorkspaceUri(uri);
+    const key = (provider as any).currentStorageKey;
+
+    assert.ok(
+      key.includes("%"),
+      "Ключ должен содержать закодированные символы %",
+    );
+    assert.strictEqual(
+      key,
+      `projectCommands_${encodeURIComponent("C:\\Program Files\\My Project")}`,
+    );
+  });
+
+  test("Should start with empty commands list", async () => {
+    const commands = await provider.getChildren();
+    assert.strictEqual(
+      commands.length,
+      0,
+      "Начальный список команд должен быть пустым",
+    );
+  });
+
+  test("Should add command correctly", async () => {
+    provider.addCommand("Dev Server", "npm run dev");
+
+    const commands = await provider.getChildren();
+    assert.strictEqual(
+      commands.length,
+      1,
+      "После добавления должна быть 1 команда",
+    );
+    assert.strictEqual(commands[0].commandItem.name, "Dev Server");
+    assert.strictEqual(commands[0].commandItem.cli, "npm run dev");
+  });
+
+  test("Should add multiple commands", async () => {
+    provider.addCommand("Dev", "npm run dev");
+    provider.addCommand("Build", "npm run build");
+    provider.addCommand("Test", "npm test");
+
+    const commands = await provider.getChildren();
+    assert.strictEqual(commands.length, 3);
+  });
+
+  test("Should delete command by id", async () => {
+    provider.addCommand("Dev", "npm run dev");
+    provider.addCommand("Build", "npm run build");
+
+    const commandsBefore = await provider.getChildren();
+    const commandId = commandsBefore[0].commandItem.id;
+
+    provider.deleteCommand(commandId);
+
+    const commandsAfter = await provider.getChildren();
+    assert.strictEqual(commandsAfter.length, 1);
+    assert.strictEqual(commandsAfter[0].commandItem.name, "Build");
+  });
+
+  test("Should update command correctly", async () => {
+    provider.addCommand("Dev", "npm run dev");
+
+    const commands = await provider.getChildren();
+    const commandId = commands[0].commandItem.id;
+
+    provider.updateCommand(commandId, "Start", "npm start");
+
+    const updatedCommands = await provider.getChildren();
+    assert.strictEqual(updatedCommands[0].commandItem.name, "Start");
+    assert.strictEqual(updatedCommands[0].commandItem.cli, "npm start");
+  });
+
+  test("Should persist commands in globalState", async () => {
+    const uri = mockUri("C:\\Projects\\test");
+    provider.setWorkspaceUri(uri);
+
+    provider.addCommand("Dev", "npm run dev");
+    provider.addCommand("Build", "npm run build");
+
+    // Create new provider instance with same context and URI
+    const provider2 = new CommandsTreeProvider(mockContext);
+    provider2.setWorkspaceUri(uri);
+
+    const commands = await provider2.getChildren();
+    assert.strictEqual(
+      commands.length,
+      2,
+      "Команды должны загружаться из globalState",
+    );
+  });
+
+  test("Should clear commands when workspace is undefined", async () => {
+    const uri = mockUri("C:\\Projects\\test");
+    provider.setWorkspaceUri(uri);
+    provider.addCommand("Dev", "npm run dev");
+
+    provider.setWorkspaceUri(undefined);
+
+    const commands = await provider.getChildren();
+    assert.strictEqual(
+      commands.length,
+      0,
+      "Список команд должен очиститься при смене workspace",
+    );
+  });
+
+  test("Should handle different workspaces independently", async () => {
+    const uri1 = mockUri("C:\\Projects\\project1");
+    const uri2 = mockUri("C:\\Projects\\project2");
+
+    provider.setWorkspaceUri(uri1);
+    provider.addCommand("Dev1", "npm run dev:project1");
+
+    provider.setWorkspaceUri(uri2);
+    provider.addCommand("Dev2", "npm run dev:project2");
+
+    // Switch back to first workspace
+    provider.setWorkspaceUri(uri1);
+    const commands1 = await provider.getChildren();
+    assert.strictEqual(commands1.length, 1);
+    assert.strictEqual(commands1[0].commandItem.name, "Dev1");
+
+    // Switch to second workspace
+    provider.setWorkspaceUri(uri2);
+    const commands2 = await provider.getChildren();
+    assert.strictEqual(commands2.length, 1);
+    assert.strictEqual(commands2[0].commandItem.cli, "npm run dev:project2");
+  });
+
+  test("Should generate unique ids for commands", async () => {
+    provider.addCommand("Dev", "npm run dev");
+    provider.addCommand("Build", "npm run build");
+
+    const commands = await provider.getChildren();
+    const id1 = commands[0].commandItem.id;
+    const id2 = commands[1].commandItem.id;
+
+    assert.notStrictEqual(id1, id2, "ID команд должны быть уникальными");
+  });
+
+  test("Should trim command name and cli", async () => {
+    provider.addCommand("  Dev  ", "  npm run dev  ");
+
+    const commands = await provider.getChildren();
+    assert.strictEqual(commands[0].commandItem.name, "Dev");
+    assert.strictEqual(commands[0].commandItem.cli, "npm run dev");
+  });
+
+  test("Should not update non-existent command", async () => {
+    provider.addCommand("Dev", "npm run dev");
+
+    // Try to update with non-existent id
+    provider.updateCommand("non-existent-id", "New Name", "new cli");
+
+    const commands = await provider.getChildren();
+    assert.strictEqual(commands.length, 1);
+    assert.strictEqual(commands[0].commandItem.name, "Dev");
+  });
+
+  test("Should not delete non-existent command", async () => {
+    provider.addCommand("Dev", "npm run dev");
+
+    // Try to delete non-existent id
+    provider.deleteCommand("non-existent-id");
+
+    const commands = await provider.getChildren();
+    assert.strictEqual(commands.length, 1);
+  });
+
+  test("TreeItem should have correct properties", async () => {
+    provider.addCommand("Dev Server", "npm run dev");
+
+    const commands = await provider.getChildren();
+    const treeItem = commands[0];
+
+    assert.strictEqual(treeItem.label, "Dev Server");
+    assert.strictEqual(treeItem.description, "npm run dev");
+    assert.strictEqual(treeItem.contextValue, "command");
+    assert.ok(treeItem.iconPath instanceof vscode.ThemeIcon);
+    assert.strictEqual((treeItem.iconPath as vscode.ThemeIcon).id, "terminal");
+    assert.strictEqual(treeItem.tooltip, "Выполняет: npm run dev");
+  });
+
+  test("Should fire onDidChangeTreeData event on add", async () => {
+    let eventFired = false;
+    provider.onDidChangeTreeData(() => {
+      eventFired = true;
+    });
+
+    provider.addCommand("Dev", "npm run dev");
+
+    assert.ok(
+      eventFired,
+      "Событие onDidChangeTreeData должно сработать при добавлении",
+    );
+  });
+
+  test("Should fire onDidChangeTreeData event on delete", async () => {
+    provider.addCommand("Dev", "npm run dev");
+    let eventFired = false;
+    provider.onDidChangeTreeData(() => {
+      eventFired = true;
+    });
+
+    const commands = await provider.getChildren();
+    provider.deleteCommand(commands[0].commandItem.id);
+
+    assert.ok(
+      eventFired,
+      "Событие onDidChangeTreeData должно сработать при удалении",
+    );
+  });
+
+  test("Should fire onDidChangeTreeData event on update", async () => {
+    provider.addCommand("Dev", "npm run dev");
+    let eventFired = false;
+    provider.onDidChangeTreeData(() => {
+      eventFired = true;
+    });
+
+    const commands = await provider.getChildren();
+    provider.updateCommand(commands[0].commandItem.id, "Start", "npm start");
+
+    assert.ok(
+      eventFired,
+      "Событие onDidChangeTreeData должно сработать при обновлении",
+    );
+  });
 });
