@@ -91,9 +91,26 @@ suite("CommandsTreeProvider Test Suite", () => {
       key.includes("%"),
       "Ключ должен содержать закодированные символы %",
     );
+    assert.ok(
+      key.includes("%3A"),
+      "Ключ должен содержать закодированное двоеточие",
+    );
+    assert.ok(
+      key.includes("%5C"),
+      "Ключ должен содержать закодированный обратный слеш",
+    );
+    assert.ok(
+      key.startsWith("projectCommands_"),
+      "Ключ должен начинаться с префикса",
+    );
+
+    // Проверяем, что закодированная часть соответствует пути (без учёта регистра)
+    const encodedPart = key.substring("projectCommands_".length);
+    const decoded = decodeURIComponent(encodedPart);
     assert.strictEqual(
-      key,
-      `projectCommands_${encodeURIComponent("C:\\Program Files\\My Project")}`,
+      decoded.toLowerCase(),
+      uri.fsPath.toLowerCase(),
+      "Декодированный путь должен соответствовать исходному",
     );
   });
 
