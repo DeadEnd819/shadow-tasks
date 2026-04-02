@@ -29,13 +29,19 @@ export function activate(context: vscode.ExtensionContext) {
         prompt: "Введите отображаемое название команды",
         placeHolder: "Например: Запуск Dev-сервера",
       });
-      if (!name) return;
+
+      if (!name) {
+        return;
+      }
 
       const cli = await vscode.window.showInputBox({
         prompt: "Введите CLI-команду для выполнения",
         placeHolder: "Например: npm run dev",
       });
-      if (!cli) return;
+
+      if (!cli) {
+        return;
+      }
 
       provider.addCommand(name, cli);
       vscode.window.showInformationMessage(`Команда "${name}" добавлена.`);
@@ -56,19 +62,27 @@ export function activate(context: vscode.ExtensionContext) {
   const editCmd = vscode.commands.registerCommand(
     "project-commands.edit",
     async (item: CommandTreeItem) => {
-      if (!item?.commandItem) return;
+      if (!item?.commandItem) {
+        return;
+      }
 
       const newName = await vscode.window.showInputBox({
         prompt: "Новое название",
         value: item.commandItem.name,
       });
-      if (newName === undefined) return; // Нажато Escape
+
+      if (newName === undefined) {
+        return;
+      } // Нажато Escape
 
       const newCli = await vscode.window.showInputBox({
         prompt: "Новая CLI-команда",
         value: item.commandItem.cli,
       });
-      if (newCli === undefined) return;
+
+      if (newCli === undefined) {
+        return;
+      }
 
       provider.updateCommand(item.commandItem.id, newName, newCli);
     },
@@ -78,13 +92,16 @@ export function activate(context: vscode.ExtensionContext) {
   const delCmd = vscode.commands.registerCommand(
     "project-commands.delete",
     async (item: CommandTreeItem) => {
-      if (!item?.commandItem) return;
+      if (!item?.commandItem) {
+        return;
+      }
 
       const confirm = await vscode.window.showWarningMessage(
         `Удалить команду "${item.commandItem.name}"?`,
         { modal: true },
         "Удалить",
       );
+
       if (confirm === "Удалить") {
         provider.deleteCommand(item.commandItem.id);
         vscode.window.showInformationMessage("Команда удалена.");

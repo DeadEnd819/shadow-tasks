@@ -66,7 +66,9 @@ export class CommandsTreeProvider implements vscode.TreeDataProvider<CommandTree
   }
 
   private loadCommands(): void {
-    if (!this.currentStorageKey) return;
+    if (!this.currentStorageKey) {
+      return;
+    }
 
     this.commands = this.context.globalState.get<CommandItem[]>(
       this.currentStorageKey,
@@ -77,7 +79,9 @@ export class CommandsTreeProvider implements vscode.TreeDataProvider<CommandTree
   }
 
   private async saveCommands(): Promise<void> {
-    if (!this.currentStorageKey) return;
+    if (!this.currentStorageKey) {
+      return;
+    }
 
     try {
       await this.context.globalState.update(
