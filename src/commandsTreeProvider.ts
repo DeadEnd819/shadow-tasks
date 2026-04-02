@@ -34,6 +34,7 @@ export class CommandsTreeProvider implements vscode.TreeDataProvider<CommandTree
 
   private commands: CommandItem[] = [];
   private currentStorageKey: string | undefined;
+  private workspaceUri: vscode.Uri | undefined;
 
   constructor(private readonly context: vscode.ExtensionContext) {}
 
@@ -54,6 +55,7 @@ export class CommandsTreeProvider implements vscode.TreeDataProvider<CommandTree
 
   /** Переключает хранилище на новый проект */
   setWorkspaceUri(uri: vscode.Uri | undefined): void {
+    this.workspaceUri = uri;
     if (uri) {
       // Используем encodeURIComponent для создания уникального ключа без коллизий
       this.currentStorageKey = `projectCommands_${encodeURIComponent(uri.fsPath)}`;
@@ -122,14 +124,40 @@ export class CommandsTreeProvider implements vscode.TreeDataProvider<CommandTree
     this.refresh();
   }
 
-  executeCommand(cli: string): void {
-    let terminal = vscode.window.activeTerminal;
+  /**
+   * Выполняет CLI-команду как задачу VSCode
+   * @param cli - CLI команда для выполнения
+   * @param name - Отображаемое имя команды (опционально, для заголовка задачи)
+   */
+  executeCommand(cli: string, name?: string): void {
+    try {
+      // Создаем выполнение команды через shell
+      const execution = new vscode.ShellExecution(cli, {
+        cwd: this.workspaceUri?.fsPath,
+      });
 
-    if (!terminal) {
-      terminal = vscode.window.createTerminal("Project Commands");
+      // Создаем задачу VSCode
+      const task = new vscode.Task(
+        { type: "shadow-tasks" },
+        vscode.TaskScope.Workspace,
+        name || "Command",
+        "Shadow Tasks",
+        execution,
+        [],
+      );
+
+      // Настраиваем отображение задачи
+      task.presentationOptions = {
+        echo: true,
+        reveal: vscode.TaskRevealKind.Always,
+        panel: vscode.TaskPanelKind.Shared,
+        clear: false,
+      };
+
+      // Запускаем задачу
+      vscode.tasks.executeTask(task);
+    } catch (error) {
+      vscode.window.showErrorMessage(`Ошибка запуска задачи: ${error}`);
     }
-
-    terminal.show();
-    terminal.sendText(cli);
   }
 }

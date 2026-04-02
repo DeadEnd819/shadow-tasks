@@ -2,7 +2,7 @@
   "name": "shadow-tasks",
   "displayName": "Shadow Tasks",
   "description": "Управление и выполнение терминальных команд проекта из боковой панели.",
-  "version": "0.0.1",
+  "version": "0.0.2",
  "repository": {
    "type": "git",
    "url": "https://github.com/username/repository.git"
@@ -88,6 +88,7 @@
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
+    "package": "vsce package",
     "watch": "tsc -watch -p ./",
     "pretest": "npm run compile && npm run lint",
     "lint": "eslint src",
