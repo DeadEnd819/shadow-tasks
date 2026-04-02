@@ -55,9 +55,8 @@ export class CommandsTreeProvider implements vscode.TreeDataProvider<CommandTree
   /** Переключает хранилище на новый проект */
   setWorkspaceUri(uri: vscode.Uri | undefined): void {
     if (uri) {
-      // Санитизируем путь для использования в качестве ключа globalState
-      const safePath = uri.fsPath.replace(/[^a-zA-Z0-9]/g, "_");
-      this.currentStorageKey = `projectCommands_${safePath}`;
+      // Используем encodeURIComponent для создания уникального ключа без коллизий
+      this.currentStorageKey = `projectCommands_${encodeURIComponent(uri.fsPath)}`;
       this.loadCommands();
     } else {
       this.currentStorageKey = undefined;
