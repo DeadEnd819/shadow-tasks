@@ -1,0 +1,102 @@
+{
+  "name": "shadow-tasks",
+  "displayName": "Shadow Tasks",
+  "description": "Управление и выполнение терминальных команд проекта из боковой панели.",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.110.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+    "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "project-commands-container",
+          "title": "Project Commands",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+    "project-commands-container": [
+        {
+          "id": "projectCommandsView",
+          "name": "Команды проекта",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "project-commands.add",
+        "title": "➕ Добавить команду",
+        "icon": "$(add)",
+        "category": "Project Commands"
+      },
+      {
+        "command": "project-commands.execute",
+        "title": "▶️ Выполнить",
+        "icon": "$(play)",
+        "category": "Project Commands"
+      },
+      {
+        "command": "project-commands.edit",
+        "title": "✏️ Редактировать",
+        "category": "Project Commands"
+      },
+      {
+        "command": "project-commands.delete",
+        "title": "🗑️ Удалить",
+        "icon": "$(trash)",
+        "category": "Project Commands"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "project-commands.add",
+          "when": "view == projectCommandsView",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "project-commands.execute",
+          "when": "view == projectCommandsView && viewItem == command",
+          "group": "inline"
+        },
+        {
+          "command": "project-commands.edit",
+          "when": "view == projectCommandsView && viewItem == command",
+          "group": "1_modification"
+        },
+        {
+          "command": "project-commands.delete",
+          "when": "view == projectCommandsView && viewItem == command",
+          "group": "2_modification"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile && npm run lint",
+    "lint": "eslint src",
+    "test": "vscode-test"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.110.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "22.x",
+    "typescript-eslint": "^8.56.1",
+    "eslint": "^9.39.3",
+    "typescript": "^5.9.3",
+    "@vscode/test-cli": "^0.0.12",
+    "@vscode/test-electron": "^2.5.2"
+  }
+}
