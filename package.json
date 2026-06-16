@@ -62,6 +62,24 @@
         "title": "⏹️ Остановить",
         "icon": "$(debug-stop)",
         "category": "Shadow Tasks"
+      },
+      {
+        "command": "project-commands.quickRun",
+        "title": "▶️ Запустить команду",
+        "icon": "$(run)",
+        "category": "Shadow Tasks"
+      },
+      {
+        "command": "project-commands.export",
+        "title": "Экспортировать команды",
+        "icon": "$(export)",
+        "category": "Shadow Tasks"
+      },
+      {
+        "command": "project-commands.import",
+        "title": "Импортировать команды",
+        "icon": "$(cloud-upload)",
+        "category": "Shadow Tasks"
       }
     ],
     "menus": {
@@ -70,6 +88,21 @@
           "command": "project-commands.add",
           "when": "view == projectCommandsView",
           "group": "navigation"
+        },
+        {
+          "command": "project-commands.quickRun",
+          "when": "view == projectCommandsView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "project-commands.import",
+          "when": "view == projectCommandsView",
+          "group": "navigation@3"
+        },
+        {
+          "command": "project-commands.export",
+          "when": "view == projectCommandsView",
+          "group": "navigation@4"
         }
       ],
       "view/item/context": [

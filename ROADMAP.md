@@ -31,11 +31,17 @@
 - Добавить `project-commands.stop` и inline-кнопку остановки для running-команд.
 - Слушать `vscode.tasks.onDidEndTaskProcess` и обновлять состояние TreeView.
 
-## Этап 4: Улучшение UX - следующий пункт
+## Этап 4: Улучшение UX - готово
 
 - Добавить `Shadow Tasks: Run Command` через QuickPick.
 - Добавить группы команд через поле `group?: string`; старые команды показывать в `Без группы`.
 - Добавить экспорт/импорт команд текущего workspace в JSON с сохранением результата в `globalState`.
+
+## Следующий пункт
+
+- Ручная проверка UX в Extension Development Host.
+- Сборка тестового `.vsix`.
+- После проверки определить следующий набор улучшений: multi-root workspace, reorder команд или настройки терминала.
 
 ## Public Interfaces
 

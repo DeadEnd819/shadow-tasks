@@ -8,7 +8,7 @@ export function activate(context: vscode.ExtensionContext) {
   const repository = new CommandsRepository(context);
   const taskRunner = new TaskRunner();
   const provider = new CommandsTreeProvider(repository, taskRunner);
-  context.subscriptions.push(taskRunner);
+  context.subscriptions.push(taskRunner, provider);
 
   // Регистрируем провайдера для TreeView
   const treeView = vscode.window.registerTreeDataProvider(

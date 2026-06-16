@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { validateCommandImport } from "../domain/validators";
 import { CommandTreeItem } from "../tree/commandTreeItem";
 import { CommandsTreeProvider } from "../tree/commandsTreeProvider";
 
@@ -27,7 +28,12 @@ export function registerCommands(
         return;
       }
 
-      if (provider.addCommand(name, cli)) {
+      const group = await vscode.window.showInputBox({
+        prompt: "Введите группу команды",
+        placeHolder: "Например: Dev, Build, Tests",
+      });
+
+      if (provider.addCommand(name, cli, group)) {
         vscode.window.showInformationMessage(`Команда "${name.trim()}" добавлена.`);
       }
     },
@@ -71,7 +77,17 @@ export function registerCommands(
         return;
       }
 
-      provider.updateCommand(item.commandItem.id, newName, newCli);
+      const newGroup = await vscode.window.showInputBox({
+        prompt: "Новая группа",
+        value: item.commandItem.group ?? "",
+        placeHolder: "Например: Dev, Build, Tests",
+      });
+
+      if (newGroup === undefined) {
+        return;
+      }
+
+      provider.updateCommand(item.commandItem.id, newName, newCli, newGroup);
     },
   );
 
@@ -104,5 +120,117 @@ export function registerCommands(
     },
   );
 
-  context.subscriptions.push(addCmd, execCmd, editCmd, delCmd, stopCmd);
+  const quickRunCmd = vscode.commands.registerCommand(
+    "project-commands.quickRun",
+    async () => {
+      const commands = provider.getCommands();
+
+      if (commands.length === 0) {
+        vscode.window.showInformationMessage("Список команд пуст.");
+        return;
+      }
+
+      const selected = await vscode.window.showQuickPick(
+        commands.map((command) => ({
+          label: command.name,
+          description: command.cli,
+          detail: command.group,
+          command,
+        })),
+        {
+          placeHolder: "Выберите команду для запуска",
+        },
+      );
+
+      if (!selected) {
+        return;
+      }
+
+      provider.executeCommand(
+        selected.command.cli,
+        selected.command.name,
+        selected.command.id,
+      );
+    },
+  );
+
+  const exportCmd = vscode.commands.registerCommand(
+    "project-commands.export",
+    async () => {
+      const commands = provider.getCommands();
+
+      if (commands.length === 0) {
+        vscode.window.showInformationMessage("Нет команд для экспорта.");
+        return;
+      }
+
+      const uri = await vscode.window.showSaveDialog({
+        defaultUri: vscode.Uri.file("shadow-tasks-commands.json"),
+        filters: {
+          JSON: ["json"],
+        },
+        saveLabel: "Экспортировать",
+      });
+
+      if (!uri) {
+        return;
+      }
+
+      await vscode.workspace.fs.writeFile(
+        uri,
+        Buffer.from(JSON.stringify(commands, null, 2), "utf8"),
+      );
+      vscode.window.showInformationMessage("Команды экспортированы.");
+    },
+  );
+
+  const importCmd = vscode.commands.registerCommand(
+    "project-commands.import",
+    async () => {
+      const uris = await vscode.window.showOpenDialog({
+        canSelectFiles: true,
+        canSelectFolders: false,
+        canSelectMany: false,
+        filters: {
+          JSON: ["json"],
+        },
+        openLabel: "Импортировать",
+      });
+
+      const uri = uris?.[0];
+
+      if (!uri) {
+        return;
+      }
+
+      try {
+        const fileData = await vscode.workspace.fs.readFile(uri);
+        const parsedData = JSON.parse(Buffer.from(fileData).toString("utf8"));
+        const result = validateCommandImport(parsedData);
+
+        if (!result.ok) {
+          vscode.window.showErrorMessage(result.message);
+          return;
+        }
+
+        const importedCount = provider.importCommands(result.value);
+        vscode.window.showInformationMessage(
+          `Импортировано команд: ${importedCount}.`,
+        );
+      } catch (error) {
+        vscode.window.showErrorMessage(`Ошибка импорта команд: ${error}`);
+      }
+    },
+  );
+
+  context.subscriptions.push(
+    addCmd,
+    execCmd,
+    editCmd,
+    delCmd,
+    stopCmd,
+    quickRunCmd,
+    exportCmd,
+    importCmd,
+  );
 }

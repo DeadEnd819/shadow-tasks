@@ -1,5 +1,10 @@
 import * as vscode from "vscode";
-import { CommandInput, CommandItem, createCommandId } from "../domain/commandItem";
+import {
+  CommandInput,
+  CommandItem,
+  createCommandId,
+  normalizeCommandGroup,
+} from "../domain/commandItem";
 
 export class CommandsRepository {
   private commands: CommandItem[] = [];
@@ -41,6 +46,7 @@ export class CommandsRepository {
       id: createCommandId(),
       name: input.name,
       cli: input.cli,
+      group: normalizeCommandGroup(input.group),
     };
 
     this.commands.push(newCommand);
@@ -60,10 +66,25 @@ export class CommandsRepository {
       ...this.commands[index],
       name: input.name,
       cli: input.cli,
+      group: normalizeCommandGroup(input.group),
     };
     this.saveCommands();
 
     return true;
+  }
+
+  importCommands(inputs: CommandInput[]): number {
+    const importedCommands = inputs.map((input) => ({
+      id: createCommandId(),
+      name: input.name,
+      cli: input.cli,
+      group: normalizeCommandGroup(input.group),
+    }));
+
+    this.commands.push(...importedCommands);
+    this.saveCommands();
+
+    return importedCommands.length;
   }
 
   deleteCommand(id: string): void {

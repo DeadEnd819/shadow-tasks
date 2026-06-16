@@ -54,6 +54,33 @@ suite("CommandsTreeProvider Test Suite", () => {
     provider = new CommandsTreeProvider(repository, taskRunner);
   });
 
+  async function getAllCommandItems(): Promise<CommandTreeItem[]> {
+    return getAllCommandItemsForProvider(provider);
+  }
+
+  async function getAllCommandItemsForProvider(
+    targetProvider: CommandsTreeProvider,
+  ): Promise<CommandTreeItem[]> {
+    const rootItems = await targetProvider.getChildren();
+    const commandItems: CommandTreeItem[] = [];
+
+    for (const rootItem of rootItems) {
+      if (rootItem instanceof CommandTreeItem) {
+        commandItems.push(rootItem);
+        continue;
+      }
+
+      const children = await targetProvider.getChildren(rootItem);
+      commandItems.push(
+        ...(children.filter(
+          (child): child is CommandTreeItem => child instanceof CommandTreeItem,
+        )),
+      );
+    }
+
+    return commandItems;
+  }
+
   test("Storage key generation should be unique for different paths", async () => {
     const uri1 = mockUri("C:\\Users\\user\\project");
     const uri2 = mockUri("C:\\Users\\user_project");
@@ -124,7 +151,7 @@ suite("CommandsTreeProvider Test Suite", () => {
   });
 
   test("Should start with empty commands list", async () => {
-    const commands = await provider.getChildren();
+    const commands = await getAllCommandItems();
     assert.strictEqual(
       commands.length,
       0,
@@ -135,7 +162,7 @@ suite("CommandsTreeProvider Test Suite", () => {
   test("Should add command correctly", async () => {
     provider.addCommand("Dev Server", "npm run dev");
 
-    const commands = await provider.getChildren();
+    const commands = await getAllCommandItems();
     assert.strictEqual(
       commands.length,
       1,
@@ -150,7 +177,7 @@ suite("CommandsTreeProvider Test Suite", () => {
     provider.addCommand("Build", "npm run build");
     provider.addCommand("Test", "npm test");
 
-    const commands = await provider.getChildren();
+    const commands = await getAllCommandItems();
     assert.strictEqual(commands.length, 3);
   });
 
@@ -158,12 +185,12 @@ suite("CommandsTreeProvider Test Suite", () => {
     provider.addCommand("Dev", "npm run dev");
     provider.addCommand("Build", "npm run build");
 
-    const commandsBefore = await provider.getChildren();
+    const commandsBefore = await getAllCommandItems();
     const commandId = commandsBefore[0].commandItem.id;
 
     provider.deleteCommand(commandId);
 
-    const commandsAfter = await provider.getChildren();
+    const commandsAfter = await getAllCommandItems();
     assert.strictEqual(commandsAfter.length, 1);
     assert.strictEqual(commandsAfter[0].commandItem.name, "Build");
   });
@@ -171,12 +198,12 @@ suite("CommandsTreeProvider Test Suite", () => {
   test("Should update command correctly", async () => {
     provider.addCommand("Dev", "npm run dev");
 
-    const commands = await provider.getChildren();
+    const commands = await getAllCommandItems();
     const commandId = commands[0].commandItem.id;
 
     provider.updateCommand(commandId, "Start", "npm start");
 
-    const updatedCommands = await provider.getChildren();
+    const updatedCommands = await getAllCommandItems();
     assert.strictEqual(updatedCommands[0].commandItem.name, "Start");
     assert.strictEqual(updatedCommands[0].commandItem.cli, "npm start");
   });
@@ -193,7 +220,7 @@ suite("CommandsTreeProvider Test Suite", () => {
     const provider2 = new CommandsTreeProvider(repository2, taskRunner);
     provider2.setWorkspaceUri(uri);
 
-    const commands = await provider2.getChildren();
+    const commands = await getAllCommandItemsForProvider(provider2);
     assert.strictEqual(
       commands.length,
       2,
@@ -208,7 +235,7 @@ suite("CommandsTreeProvider Test Suite", () => {
 
     provider.setWorkspaceUri(undefined);
 
-    const commands = await provider.getChildren();
+    const commands = await getAllCommandItems();
     assert.strictEqual(
       commands.length,
       0,
@@ -228,13 +255,13 @@ suite("CommandsTreeProvider Test Suite", () => {
 
     // Switch back to first workspace
     provider.setWorkspaceUri(uri1);
-    const commands1 = await provider.getChildren();
+    const commands1 = await getAllCommandItems();
     assert.strictEqual(commands1.length, 1);
     assert.strictEqual(commands1[0].commandItem.name, "Dev1");
 
     // Switch to second workspace
     provider.setWorkspaceUri(uri2);
-    const commands2 = await provider.getChildren();
+    const commands2 = await getAllCommandItems();
     assert.strictEqual(commands2.length, 1);
     assert.strictEqual(commands2[0].commandItem.cli, "npm run dev:project2");
   });
@@ -243,7 +270,7 @@ suite("CommandsTreeProvider Test Suite", () => {
     provider.addCommand("Dev", "npm run dev");
     provider.addCommand("Build", "npm run build");
 
-    const commands = await provider.getChildren();
+    const commands = await getAllCommandItems();
     const id1 = commands[0].commandItem.id;
     const id2 = commands[1].commandItem.id;
 
@@ -253,16 +280,53 @@ suite("CommandsTreeProvider Test Suite", () => {
   test("Should trim command name and cli", async () => {
     provider.addCommand("  Dev  ", "  npm run dev  ");
 
-    const commands = await provider.getChildren();
+    const commands = await getAllCommandItems();
     assert.strictEqual(commands[0].commandItem.name, "Dev");
     assert.strictEqual(commands[0].commandItem.cli, "npm run dev");
+  });
+
+  test("Should group commands in tree view", async () => {
+    provider.addCommand("Dev", "npm run dev", "Dev");
+    provider.addCommand("Build", "npm run build", "Build");
+    provider.addCommand("Test", "npm test");
+
+    const rootItems = await provider.getChildren();
+    const labels = rootItems.map((item) => item.label);
+
+    assert.strictEqual(labels.length, 3);
+    assert.ok(labels.includes("Build"));
+    assert.ok(labels.includes("Dev"));
+    assert.ok(labels.includes("Без группы"));
+  });
+
+  test("Should import commands with groups", async () => {
+    const importedCount = provider.importCommands([
+      {
+        name: "Dev",
+        cli: "npm run dev",
+        group: "Dev",
+      },
+      {
+        name: "Test",
+        cli: "npm test",
+      },
+    ]);
+
+    const commands = await getAllCommandItems();
+    const devCommand = commands.find((command) => command.commandItem.name === "Dev");
+    const testCommand = commands.find((command) => command.commandItem.name === "Test");
+
+    assert.strictEqual(importedCount, 2);
+    assert.strictEqual(commands.length, 2);
+    assert.strictEqual(devCommand?.commandItem.group, "Dev");
+    assert.strictEqual(testCommand?.commandItem.group, undefined);
   });
 
   test("Should not add command with empty name or cli", async () => {
     assert.strictEqual(provider.addCommand("   ", "npm run dev"), false);
     assert.strictEqual(provider.addCommand("Dev", "   "), false);
 
-    const commands = await provider.getChildren();
+    const commands = await getAllCommandItems();
     assert.strictEqual(commands.length, 0);
   });
 
@@ -272,7 +336,7 @@ suite("CommandsTreeProvider Test Suite", () => {
     // Try to update with non-existent id
     provider.updateCommand("non-existent-id", "New Name", "new cli");
 
-    const commands = await provider.getChildren();
+    const commands = await getAllCommandItems();
     assert.strictEqual(commands.length, 1);
     assert.strictEqual(commands[0].commandItem.name, "Dev");
   });
@@ -283,14 +347,14 @@ suite("CommandsTreeProvider Test Suite", () => {
     // Try to delete non-existent id
     provider.deleteCommand("non-existent-id");
 
-    const commands = await provider.getChildren();
+    const commands = await getAllCommandItems();
     assert.strictEqual(commands.length, 1);
   });
 
   test("TreeItem should have correct properties", async () => {
     provider.addCommand("Dev Server", "npm run dev");
 
-    const commands = await provider.getChildren();
+    const commands = await getAllCommandItems();
     const treeItem = commands[0];
 
     assert.strictEqual(treeItem.label, "Dev Server");
@@ -304,7 +368,7 @@ suite("CommandsTreeProvider Test Suite", () => {
   test("TreeItem should show running command state", async () => {
     provider.addCommand("Dev Server", "npm run dev");
 
-    const commands = await provider.getChildren();
+    const commands = await getAllCommandItems();
     const runningTreeItem = new CommandTreeItem(commands[0].commandItem, "running");
 
     assert.strictEqual(runningTreeItem.contextValue, "commandRunning");
@@ -395,7 +459,7 @@ suite("CommandsTreeProvider Test Suite", () => {
       eventFired = true;
     });
 
-    const commands = await provider.getChildren();
+    const commands = await getAllCommandItems();
     provider.deleteCommand(commands[0].commandItem.id);
 
     assert.ok(
@@ -411,7 +475,7 @@ suite("CommandsTreeProvider Test Suite", () => {
       eventFired = true;
     });
 
-    const commands = await provider.getChildren();
+    const commands = await getAllCommandItems();
     provider.updateCommand(commands[0].commandItem.id, "Start", "npm start");
 
     assert.ok(
