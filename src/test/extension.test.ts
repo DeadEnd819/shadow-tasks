@@ -283,6 +283,20 @@ suite("CommandsTreeProvider Test Suite", () => {
     assert.strictEqual(treeItem.tooltip, "Выполняет: npm run dev");
   });
 
+  test("Task definition should be unique for each run", () => {
+    const firstDefinition = (provider as any).createTaskDefinition("command-1");
+    const secondDefinition = (provider as any).createTaskDefinition("command-1");
+
+    assert.strictEqual(firstDefinition.type, "shadow-tasks");
+    assert.strictEqual(firstDefinition.commandId, "command-1");
+    assert.strictEqual(secondDefinition.commandId, "command-1");
+    assert.notStrictEqual(
+      firstDefinition.runId,
+      secondDefinition.runId,
+      "Каждый запуск должен получать уникальный runId для параллельного выполнения",
+    );
+  });
+
   test("Should fire onDidChangeTreeData event on add", async () => {
     let eventFired = false;
     provider.onDidChangeTreeData(() => {

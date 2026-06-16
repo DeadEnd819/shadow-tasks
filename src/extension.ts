@@ -53,7 +53,11 @@ export function activate(context: vscode.ExtensionContext) {
     "project-commands.execute",
     (item: CommandTreeItem) => {
       if (item?.commandItem?.cli) {
-        provider.executeCommand(item.commandItem.cli, item.commandItem.name);
+        provider.executeCommand(
+          item.commandItem.cli,
+          item.commandItem.name,
+          item.commandItem.id,
+        );
       }
     },
   );

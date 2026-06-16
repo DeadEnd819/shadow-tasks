@@ -124,12 +124,21 @@ export class CommandsTreeProvider implements vscode.TreeDataProvider<CommandTree
     this.refresh();
   }
 
+  private createTaskDefinition(commandId?: string): vscode.TaskDefinition {
+    return {
+      type: "shadow-tasks",
+      commandId: commandId ?? "manual",
+      runId: `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
+    };
+  }
+
   /**
    * Выполняет CLI-команду как задачу VSCode
    * @param cli - CLI команда для выполнения
    * @param name - Отображаемое имя команды (опционально, для заголовка задачи)
+   * @param commandId - ID сохраненной команды для различения задач
    */
-  executeCommand(cli: string, name?: string): void {
+  executeCommand(cli: string, name?: string, commandId?: string): void {
     try {
       // Создаем выполнение команды через shell
       const execution = new vscode.ShellExecution(cli, {
@@ -138,7 +147,7 @@ export class CommandsTreeProvider implements vscode.TreeDataProvider<CommandTree
 
       // Создаем задачу VSCode
       const task = new vscode.Task(
-        { type: "shadow-tasks" },
+        this.createTaskDefinition(commandId),
         vscode.TaskScope.Workspace,
         name || "Command",
         "Shadow Tasks",

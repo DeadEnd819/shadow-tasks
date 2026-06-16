@@ -2,33 +2,33 @@
   "name": "shadow-tasks",
   "displayName": "Shadow Tasks",
   "description": "Управление и выполнение терминальных команд проекта из боковой панели.",
-  "version": "0.0.2",
- "repository": {
-   "type": "git",
-   "url": "https://github.com/username/repository.git"
- },
- "engines": {
+  "version": "0.0.2-test.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/username/repository.git"
+  },
+  "engines": {
     "vscode": "^1.110.0"
   },
   "categories": [
     "Other"
   ],
   "main": "./out/extension.js",
-    "contributes": {
+  "contributes": {
     "viewsContainers": {
       "activitybar": [
         {
           "id": "project-commands-container",
-          "title": "Project Commands",
+          "title": "Shadow Tasks",
           "icon": "media/icon.svg"
         }
       ]
     },
     "views": {
-    "project-commands-container": [
+      "project-commands-container": [
         {
           "id": "projectCommandsView",
-          "name": "Команды проекта",
+          "name": "Команды",
           "icon": "media/icon.svg"
         }
       ]
@@ -38,24 +38,24 @@
         "command": "project-commands.add",
         "title": "➕ Добавить команду",
         "icon": "$(add)",
-        "category": "Project Commands"
+        "category": "Shadow Tasks"
       },
       {
         "command": "project-commands.execute",
         "title": "▶️ Выполнить",
         "icon": "$(play)",
-        "category": "Project Commands"
+        "category": "Shadow Tasks"
       },
       {
         "command": "project-commands.edit",
         "title": "✏️ Редактировать",
-        "category": "Project Commands"
+        "category": "Shadow Tasks"
       },
       {
         "command": "project-commands.delete",
         "title": "🗑️ Удалить",
         "icon": "$(trash)",
-        "category": "Project Commands"
+        "category": "Shadow Tasks"
       }
     ],
     "menus": {
@@ -95,13 +95,14 @@
     "test": "vscode-test"
   },
   "devDependencies": {
-    "@types/vscode": "^1.110.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "22.x",
-    "typescript-eslint": "^8.56.1",
+    "@types/vscode": "^1.110.0",
+    "@vscode/test-cli": "^0.0.12",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.9.2",
     "eslint": "^9.39.3",
     "typescript": "^5.9.3",
-    "@vscode/test-cli": "^0.0.12",
-    "@vscode/test-electron": "^2.5.2"
+    "typescript-eslint": "^8.56.1"
   }
 }
