@@ -2,7 +2,7 @@
   "name": "shadow-tasks",
   "displayName": "Shadow Tasks",
   "description": "Управление и выполнение терминальных команд проекта из боковой панели.",
-  "version": "0.0.2-test.6",
+  "version": "0.1.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/username/repository.git"
