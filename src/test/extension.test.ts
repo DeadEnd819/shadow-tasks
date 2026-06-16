@@ -5,6 +5,7 @@ import * as assert from "assert";
 import * as vscode from "vscode";
 import { CommandsRepository } from "../storage/commandsRepository";
 import { TaskRunner } from "../tasks/taskRunner";
+import { CommandTreeItem } from "../tree/commandTreeItem";
 import { CommandsTreeProvider } from "../tree/commandsTreeProvider";
 
 // Mock GlobalState
@@ -300,6 +301,18 @@ suite("CommandsTreeProvider Test Suite", () => {
     assert.strictEqual(treeItem.tooltip, "Выполняет: npm run dev");
   });
 
+  test("TreeItem should show running command state", async () => {
+    provider.addCommand("Dev Server", "npm run dev");
+
+    const commands = await provider.getChildren();
+    const runningTreeItem = new CommandTreeItem(commands[0].commandItem, "running");
+
+    assert.strictEqual(runningTreeItem.contextValue, "commandRunning");
+    assert.strictEqual(runningTreeItem.description, "npm run dev - running");
+    assert.ok(runningTreeItem.iconPath instanceof vscode.ThemeIcon);
+    assert.strictEqual((runningTreeItem.iconPath as vscode.ThemeIcon).id, "sync~spin");
+  });
+
   test("Task definition should be unique for each run", () => {
     const firstDefinition = taskRunner.createTaskDefinition("command-1");
     const secondDefinition = taskRunner.createTaskDefinition("command-1");
@@ -312,6 +325,53 @@ suite("CommandsTreeProvider Test Suite", () => {
       secondDefinition.runId,
       "Каждый запуск должен получать уникальный runId для параллельного выполнения",
     );
+  });
+
+  test("TaskRunner should stop all active executions for command", () => {
+    let terminatedCount = 0;
+    const execution1 = {
+      terminate: () => {
+        terminatedCount += 1;
+      },
+    };
+    const execution2 = {
+      terminate: () => {
+        terminatedCount += 1;
+      },
+    };
+
+    (taskRunner as any).addActiveExecution("command-1", execution1);
+    (taskRunner as any).addActiveExecution("command-1", execution2);
+
+    assert.strictEqual(taskRunner.stopCommand("command-1"), true);
+    assert.strictEqual(terminatedCount, 2);
+  });
+
+  test("TaskRunner should update status when task ends", () => {
+    const execution = {
+      terminate: () => undefined,
+      task: {
+        definition: {
+          commandId: "command-1",
+        },
+      },
+    };
+
+    (taskRunner as any).addActiveExecution("command-1", execution);
+    (taskRunner as any).handleTaskEnd({
+      execution,
+      exitCode: 0,
+    });
+
+    assert.strictEqual(taskRunner.getCommandStatus("command-1"), "success");
+
+    (taskRunner as any).addActiveExecution("command-1", execution);
+    (taskRunner as any).handleTaskEnd({
+      execution,
+      exitCode: 1,
+    });
+
+    assert.strictEqual(taskRunner.getCommandStatus("command-1"), "failed");
   });
 
   test("Should fire onDidChangeTreeData event on add", async () => {

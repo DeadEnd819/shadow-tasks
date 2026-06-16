@@ -15,7 +15,11 @@ export class CommandsTreeProvider implements vscode.TreeDataProvider<CommandTree
   constructor(
     private readonly repository: CommandsRepository,
     private readonly taskRunner: TaskRunner,
-  ) {}
+  ) {
+    this.taskRunner.onDidChangeStatus(() => {
+      this.refresh();
+    });
+  }
 
   getTreeItem(element: CommandTreeItem): vscode.TreeItem {
     return element;
@@ -23,7 +27,9 @@ export class CommandsTreeProvider implements vscode.TreeDataProvider<CommandTree
 
   getChildren(_element?: CommandTreeItem): Thenable<CommandTreeItem[]> {
     return Promise.resolve(
-      this.repository.getCommands().map((command) => new CommandTreeItem(command)),
+      this.repository.getCommands().map((command) =>
+        new CommandTreeItem(command, this.taskRunner.getCommandStatus(command.id)),
+      ),
     );
   }
 
@@ -72,12 +78,16 @@ export class CommandsTreeProvider implements vscode.TreeDataProvider<CommandTree
     this.refresh();
   }
 
-  executeCommand(cli: string, name?: string, commandId?: string): void {
-    this.taskRunner.executeCommand(
+  executeCommand(cli: string, name?: string, commandId?: string): Promise<boolean> {
+    return this.taskRunner.executeCommand(
       cli,
       name,
       commandId,
       this.repository.getWorkspaceUri(),
     );
+  }
+
+  stopCommand(commandId: string): boolean {
+    return this.taskRunner.stopCommand(commandId);
   }
 }

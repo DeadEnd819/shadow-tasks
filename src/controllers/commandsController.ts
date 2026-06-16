@@ -95,5 +95,14 @@ export function registerCommands(
     },
   );
 
-  context.subscriptions.push(addCmd, execCmd, editCmd, delCmd);
+  const stopCmd = vscode.commands.registerCommand(
+    "project-commands.stop",
+    (item: CommandTreeItem) => {
+      if (item?.commandItem?.id) {
+        provider.stopCommand(item.commandItem.id);
+      }
+    },
+  );
+
+  context.subscriptions.push(addCmd, execCmd, editCmd, delCmd, stopCmd);
 }

@@ -24,14 +24,14 @@
 - Запретить сохранение команд с пустым именем или пустым CLI после `trim()`.
 - Проверить согласованность `package.json` и `package-lock.json`, включая test-версию и `@vscode/vsce`.
 
-## Этап 3: Статусы запусков и остановка задач
+## Этап 3: Статусы запусков и остановка задач - готово
 
 - В `TaskRunner` хранить активные `TaskExecution` по `commandId`.
 - Добавить статусы `idle`, `running`, `success`, `failed`.
 - Добавить `project-commands.stop` и inline-кнопку остановки для running-команд.
 - Слушать `vscode.tasks.onDidEndTaskProcess` и обновлять состояние TreeView.
 
-## Этап 4: Улучшение UX
+## Этап 4: Улучшение UX - следующий пункт
 
 - Добавить `Shadow Tasks: Run Command` через QuickPick.
 - Добавить группы команд через поле `group?: string`; старые команды показывать в `Без группы`.

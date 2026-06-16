@@ -56,6 +56,12 @@
         "title": "🗑️ Удалить",
         "icon": "$(trash)",
         "category": "Shadow Tasks"
+      },
+      {
+        "command": "project-commands.stop",
+        "title": "⏹️ Остановить",
+        "icon": "$(debug-stop)",
+        "category": "Shadow Tasks"
       }
     ],
     "menus": {
@@ -73,13 +79,33 @@
           "group": "inline"
         },
         {
+          "command": "project-commands.execute",
+          "when": "view == projectCommandsView && viewItem == commandRunning",
+          "group": "inline@1"
+        },
+        {
+          "command": "project-commands.stop",
+          "when": "view == projectCommandsView && viewItem == commandRunning",
+          "group": "inline@2"
+        },
+        {
           "command": "project-commands.edit",
           "when": "view == projectCommandsView && viewItem == command",
           "group": "1_modification"
         },
         {
+          "command": "project-commands.edit",
+          "when": "view == projectCommandsView && viewItem == commandRunning",
+          "group": "1_modification"
+        },
+        {
           "command": "project-commands.delete",
           "when": "view == projectCommandsView && viewItem == command",
+          "group": "2_modification"
+        },
+        {
+          "command": "project-commands.delete",
+          "when": "view == projectCommandsView && viewItem == commandRunning",
           "group": "2_modification"
         }
       ]
