@@ -3,7 +3,9 @@
 
 import * as assert from "assert";
 import * as vscode from "vscode";
-import { CommandsTreeProvider } from "../commandsTreeProvider";
+import { CommandsRepository } from "../storage/commandsRepository";
+import { TaskRunner } from "../tasks/taskRunner";
+import { CommandsTreeProvider } from "../tree/commandsTreeProvider";
 
 // Mock GlobalState
 class MockGlobalState {
@@ -40,11 +42,15 @@ function mockUri(path: string): vscode.Uri {
 
 suite("CommandsTreeProvider Test Suite", () => {
   let provider: CommandsTreeProvider;
+  let repository: CommandsRepository;
+  let taskRunner: TaskRunner;
   let mockContext: any;
 
   setup(() => {
     mockContext = createMockContext();
-    provider = new CommandsTreeProvider(mockContext);
+    repository = new CommandsRepository(mockContext);
+    taskRunner = new TaskRunner();
+    provider = new CommandsTreeProvider(repository, taskRunner);
   });
 
   test("Storage key generation should be unique for different paths", async () => {
@@ -54,16 +60,16 @@ suite("CommandsTreeProvider Test Suite", () => {
     const uri4 = mockUri("/home/user_project");
 
     provider.setWorkspaceUri(uri1);
-    const key1 = (provider as any).currentStorageKey;
+    const key1 = repository.getCurrentStorageKey();
 
     provider.setWorkspaceUri(uri2);
-    const key2 = (provider as any).currentStorageKey;
+    const key2 = repository.getCurrentStorageKey();
 
     provider.setWorkspaceUri(uri3);
-    const key3 = (provider as any).currentStorageKey;
+    const key3 = repository.getCurrentStorageKey();
 
     provider.setWorkspaceUri(uri4);
-    const key4 = (provider as any).currentStorageKey;
+    const key4 = repository.getCurrentStorageKey();
 
     assert.notStrictEqual(
       key1,
@@ -85,7 +91,9 @@ suite("CommandsTreeProvider Test Suite", () => {
   test("Storage key should use encodeURIComponent", async () => {
     const uri = mockUri("C:\\Program Files\\My Project");
     provider.setWorkspaceUri(uri);
-    const key = (provider as any).currentStorageKey;
+    const key = repository.getCurrentStorageKey();
+
+    assert.ok(key);
 
     assert.ok(
       key.includes("%"),
@@ -180,7 +188,8 @@ suite("CommandsTreeProvider Test Suite", () => {
     provider.addCommand("Build", "npm run build");
 
     // Create new provider instance with same context and URI
-    const provider2 = new CommandsTreeProvider(mockContext);
+    const repository2 = new CommandsRepository(mockContext);
+    const provider2 = new CommandsTreeProvider(repository2, taskRunner);
     provider2.setWorkspaceUri(uri);
 
     const commands = await provider2.getChildren();
@@ -248,6 +257,14 @@ suite("CommandsTreeProvider Test Suite", () => {
     assert.strictEqual(commands[0].commandItem.cli, "npm run dev");
   });
 
+  test("Should not add command with empty name or cli", async () => {
+    assert.strictEqual(provider.addCommand("   ", "npm run dev"), false);
+    assert.strictEqual(provider.addCommand("Dev", "   "), false);
+
+    const commands = await provider.getChildren();
+    assert.strictEqual(commands.length, 0);
+  });
+
   test("Should not update non-existent command", async () => {
     provider.addCommand("Dev", "npm run dev");
 
@@ -284,8 +301,8 @@ suite("CommandsTreeProvider Test Suite", () => {
   });
 
   test("Task definition should be unique for each run", () => {
-    const firstDefinition = (provider as any).createTaskDefinition("command-1");
-    const secondDefinition = (provider as any).createTaskDefinition("command-1");
+    const firstDefinition = taskRunner.createTaskDefinition("command-1");
+    const secondDefinition = taskRunner.createTaskDefinition("command-1");
 
     assert.strictEqual(firstDefinition.type, "shadow-tasks");
     assert.strictEqual(firstDefinition.commandId, "command-1");
