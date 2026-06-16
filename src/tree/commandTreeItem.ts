@@ -11,7 +11,7 @@ export class CommandTreeItem extends vscode.TreeItem {
 
     this.tooltip = `Выполняет: ${commandItem.cli}`;
     this.description = getDescription(commandItem.cli, status);
-    this.contextValue = status === "running" ? "commandRunning" : "command";
+    this.contextValue = getContextValue(status);
     this.iconPath = getIcon(status);
 
     this.command = {
@@ -19,6 +19,20 @@ export class CommandTreeItem extends vscode.TreeItem {
       title: "Execute Command",
       arguments: [this],
     };
+  }
+}
+
+function getContextValue(status: CommandRunStatus): string {
+  switch (status) {
+    case "running":
+      return "commandRunning";
+    case "success":
+      return "commandSuccess";
+    case "failed":
+      return "commandFailed";
+    case "idle":
+    default:
+      return "command";
   }
 }
 

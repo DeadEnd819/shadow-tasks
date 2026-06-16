@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { validateCommandImport } from "../domain/validators";
+import { CommandGroupTreeItem } from "../tree/commandGroupTreeItem";
 import { CommandTreeItem } from "../tree/commandTreeItem";
 import { CommandsTreeProvider } from "../tree/commandsTreeProvider";
 
@@ -120,6 +121,88 @@ export function registerCommands(
     },
   );
 
+  const restartCmd = vscode.commands.registerCommand(
+    "project-commands.restart",
+    (item: CommandTreeItem) => {
+      if (item?.commandItem) {
+        provider.restartCommand(item.commandItem);
+      }
+    },
+  );
+
+  const setGroupCmd = vscode.commands.registerCommand(
+    "project-commands.setGroup",
+    async (item: CommandTreeItem) => {
+      if (!item?.commandItem) {
+        return;
+      }
+
+      const group = await vscode.window.showInputBox({
+        prompt: "Введите группу команды",
+        value: item.commandItem.group ?? "",
+        placeHolder: "Например: Dev, Build, Tests",
+      });
+
+      if (group === undefined) {
+        return;
+      }
+
+      provider.updateCommandGroup(item.commandItem.id, group);
+    },
+  );
+
+  const deleteGroupCmd = vscode.commands.registerCommand(
+    "project-commands.deleteGroup",
+    async (item: CommandGroupTreeItem) => {
+      if (!item?.groupName) {
+        return;
+      }
+
+      const action = await vscode.window.showWarningMessage(
+        `Удалить группу "${item.groupName}"?`,
+        { modal: true },
+        "Только группу",
+        "Группу и команды",
+      );
+
+      if (action === "Только группу") {
+        const updatedCount = provider.clearGroup(item.groupName);
+        vscode.window.showInformationMessage(
+          `Группа удалена. Команд без группы: ${updatedCount}.`,
+        );
+      }
+
+      if (action === "Группу и команды") {
+        const deletedCount = provider.deleteGroupWithCommands(item.groupName);
+        vscode.window.showInformationMessage(
+          `Удалено команд: ${deletedCount}.`,
+        );
+      }
+    },
+  );
+
+  const deleteUngroupedCommandsCmd = vscode.commands.registerCommand(
+    "project-commands.deleteUngroupedCommands",
+    async (item: CommandGroupTreeItem) => {
+      if (!item?.groupName) {
+        return;
+      }
+
+      const confirm = await vscode.window.showWarningMessage(
+        "Удалить все команды без группы?",
+        { modal: true },
+        "Удалить",
+      );
+
+      if (confirm === "Удалить") {
+        const deletedCount = provider.deleteGroupWithCommands(item.groupName);
+        vscode.window.showInformationMessage(
+          `Удалено команд: ${deletedCount}.`,
+        );
+      }
+    },
+  );
+
   const quickRunCmd = vscode.commands.registerCommand(
     "project-commands.quickRun",
     async () => {
@@ -229,6 +312,10 @@ export function registerCommands(
     editCmd,
     delCmd,
     stopCmd,
+    restartCmd,
+    setGroupCmd,
+    deleteGroupCmd,
+    deleteUngroupedCommandsCmd,
     quickRunCmd,
     exportCmd,
     importCmd,

@@ -3,6 +3,7 @@ import {
   CommandInput,
   CommandItem,
   createCommandId,
+  getCommandGroup,
   normalizeCommandGroup,
 } from "../domain/commandItem";
 
@@ -90,6 +91,43 @@ export class CommandsRepository {
   deleteCommand(id: string): void {
     this.commands = this.commands.filter((command) => command.id !== id);
     this.saveCommands();
+  }
+
+  clearGroup(groupName: string): number {
+    let updatedCount = 0;
+
+    this.commands = this.commands.map((command) => {
+      if (getCommandGroup(command) !== groupName) {
+        return command;
+      }
+
+      updatedCount += 1;
+      return {
+        ...command,
+        group: undefined,
+      };
+    });
+
+    if (updatedCount > 0) {
+      this.saveCommands();
+    }
+
+    return updatedCount;
+  }
+
+  deleteGroupWithCommands(groupName: string): number {
+    const initialCount = this.commands.length;
+    this.commands = this.commands.filter(
+      (command) => getCommandGroup(command) !== groupName,
+    );
+
+    const deletedCount = initialCount - this.commands.length;
+
+    if (deletedCount > 0) {
+      this.saveCommands();
+    }
+
+    return deletedCount;
   }
 
   private loadCommands(): void {

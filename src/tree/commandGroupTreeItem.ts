@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { DEFAULT_COMMAND_GROUP } from "../domain/commandItem";
 
 export class CommandGroupTreeItem extends vscode.TreeItem {
   constructor(
@@ -8,7 +9,9 @@ export class CommandGroupTreeItem extends vscode.TreeItem {
     super(groupName, vscode.TreeItemCollapsibleState.Expanded);
 
     this.description = `${commandCount}`;
-    this.contextValue = "commandGroup";
+    this.contextValue = groupName === DEFAULT_COMMAND_GROUP
+      ? "ungroupedCommandGroup"
+      : "commandGroup";
     this.iconPath = new vscode.ThemeIcon("folder");
   }
 }

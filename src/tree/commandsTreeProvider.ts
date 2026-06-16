@@ -5,8 +5,12 @@ import { CommandsRepository } from "../storage/commandsRepository";
 import { TaskRunner } from "../tasks/taskRunner";
 import { CommandGroupTreeItem } from "./commandGroupTreeItem";
 import { CommandTreeItem } from "./commandTreeItem";
+import { EmptyCommandsTreeItem } from "./emptyCommandsTreeItem";
 
-export type CommandsTreeElement = CommandGroupTreeItem | CommandTreeItem;
+export type CommandsTreeElement =
+  | CommandGroupTreeItem
+  | CommandTreeItem
+  | EmptyCommandsTreeItem;
 
 export class CommandsTreeProvider
   implements vscode.TreeDataProvider<CommandsTreeElement>, vscode.Disposable {
@@ -33,6 +37,10 @@ export class CommandsTreeProvider
 
   getChildren(element?: CommandsTreeElement): Thenable<CommandsTreeElement[]> {
     const commands = this.repository.getCommands();
+
+    if (!element && commands.length === 0) {
+      return Promise.resolve([new EmptyCommandsTreeItem()]);
+    }
 
     if (element instanceof CommandGroupTreeItem) {
       return Promise.resolve(
@@ -109,9 +117,41 @@ export class CommandsTreeProvider
     return updated;
   }
 
+  updateCommandGroup(id: string, newGroup?: string): boolean {
+    const command = this.repository
+      .getCommands()
+      .find((commandItem) => commandItem.id === id);
+
+    if (!command) {
+      return false;
+    }
+
+    return this.updateCommand(command.id, command.name, command.cli, newGroup);
+  }
+
   deleteCommand(id: string): void {
     this.repository.deleteCommand(id);
     this.refresh();
+  }
+
+  clearGroup(groupName: string): number {
+    const updatedCount = this.repository.clearGroup(groupName);
+
+    if (updatedCount > 0) {
+      this.refresh();
+    }
+
+    return updatedCount;
+  }
+
+  deleteGroupWithCommands(groupName: string): number {
+    const deletedCount = this.repository.deleteGroupWithCommands(groupName);
+
+    if (deletedCount > 0) {
+      this.refresh();
+    }
+
+    return deletedCount;
   }
 
   importCommands(commands: CommandInput[]): number {
@@ -128,6 +168,14 @@ export class CommandsTreeProvider
       commandId,
       this.repository.getWorkspaceUri(),
     );
+  }
+
+  restartCommand(command: CommandItem): Promise<boolean> {
+    if (this.taskRunner.hasActiveExecutions(command.id)) {
+      this.taskRunner.stopCommand(command.id);
+    }
+
+    return this.executeCommand(command.cli, command.name, command.id);
   }
 
   stopCommand(commandId: string): boolean {

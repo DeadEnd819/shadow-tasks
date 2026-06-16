@@ -5,6 +5,7 @@ import * as assert from "assert";
 import * as vscode from "vscode";
 import { CommandsRepository } from "../storage/commandsRepository";
 import { TaskRunner } from "../tasks/taskRunner";
+import { CommandGroupTreeItem } from "../tree/commandGroupTreeItem";
 import { CommandTreeItem } from "../tree/commandTreeItem";
 import { CommandsTreeProvider } from "../tree/commandsTreeProvider";
 
@@ -151,7 +152,15 @@ suite("CommandsTreeProvider Test Suite", () => {
   });
 
   test("Should start with empty commands list", async () => {
+    const rootItems = await provider.getChildren();
     const commands = await getAllCommandItems();
+
+    assert.strictEqual(rootItems.length, 1);
+    assert.strictEqual(rootItems[0].label, "Команд пока нет");
+    assert.strictEqual(
+      rootItems[0].description,
+      "Нажмите +, чтобы добавить первую команду",
+    );
     assert.strictEqual(
       commands.length,
       0,
@@ -299,6 +308,23 @@ suite("CommandsTreeProvider Test Suite", () => {
     assert.ok(labels.includes("Без группы"));
   });
 
+  test("Should use separate context for ungrouped commands group", async () => {
+    provider.addCommand("Dev", "npm run dev", "Dev");
+    provider.addCommand("Test", "npm test");
+
+    const rootItems = await provider.getChildren();
+    const normalGroup = rootItems.find(
+      (item) => item instanceof CommandGroupTreeItem && item.groupName === "Dev",
+    );
+    const ungroupedGroup = rootItems.find(
+      (item) =>
+        item instanceof CommandGroupTreeItem && item.groupName === "Без группы",
+    );
+
+    assert.strictEqual(normalGroup?.contextValue, "commandGroup");
+    assert.strictEqual(ungroupedGroup?.contextValue, "ungroupedCommandGroup");
+  });
+
   test("Should import commands with groups", async () => {
     const importedCount = provider.importCommands([
       {
@@ -320,6 +346,43 @@ suite("CommandsTreeProvider Test Suite", () => {
     assert.strictEqual(commands.length, 2);
     assert.strictEqual(devCommand?.commandItem.group, "Dev");
     assert.strictEqual(testCommand?.commandItem.group, undefined);
+  });
+
+  test("Should update command group separately", async () => {
+    provider.addCommand("Dev", "npm run dev");
+
+    const commands = await getAllCommandItems();
+    const commandId = commands[0].commandItem.id;
+
+    assert.strictEqual(provider.updateCommandGroup(commandId, "Dev"), true);
+
+    const updatedCommands = await getAllCommandItems();
+    assert.strictEqual(updatedCommands[0].commandItem.group, "Dev");
+  });
+
+  test("Should clear group without deleting commands", async () => {
+    provider.addCommand("Dev", "npm run dev", "Dev");
+    provider.addCommand("Watch", "npm run watch", "Dev");
+
+    assert.strictEqual(provider.clearGroup("Dev"), 2);
+
+    const commands = await getAllCommandItems();
+
+    assert.strictEqual(commands.length, 2);
+    assert.strictEqual(commands[0].commandItem.group, undefined);
+    assert.strictEqual(commands[1].commandItem.group, undefined);
+  });
+
+  test("Should delete group with commands", async () => {
+    provider.addCommand("Dev", "npm run dev", "Dev");
+    provider.addCommand("Build", "npm run build", "Build");
+
+    assert.strictEqual(provider.deleteGroupWithCommands("Dev"), 1);
+
+    const commands = await getAllCommandItems();
+
+    assert.strictEqual(commands.length, 1);
+    assert.strictEqual(commands[0].commandItem.name, "Build");
   });
 
   test("Should not add command with empty name or cli", async () => {
@@ -375,6 +438,19 @@ suite("CommandsTreeProvider Test Suite", () => {
     assert.strictEqual(runningTreeItem.description, "npm run dev - running");
     assert.ok(runningTreeItem.iconPath instanceof vscode.ThemeIcon);
     assert.strictEqual((runningTreeItem.iconPath as vscode.ThemeIcon).id, "sync~spin");
+  });
+
+  test("TreeItem should show restartable finished command states", async () => {
+    provider.addCommand("Build", "npm run build");
+
+    const commands = await getAllCommandItems();
+    const successTreeItem = new CommandTreeItem(commands[0].commandItem, "success");
+    const failedTreeItem = new CommandTreeItem(commands[0].commandItem, "failed");
+
+    assert.strictEqual(successTreeItem.contextValue, "commandSuccess");
+    assert.strictEqual(failedTreeItem.contextValue, "commandFailed");
+    assert.strictEqual(successTreeItem.description, "npm run build - success");
+    assert.strictEqual(failedTreeItem.description, "npm run build - failed");
   });
 
   test("Task definition should be unique for each run", () => {
